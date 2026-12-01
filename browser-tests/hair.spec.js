@@ -2,6 +2,22 @@ import {exportDraftPng} from './helpers/figure-export.js';
 import {test,expect} from '@playwright/test';
 import {readFile} from 'node:fs/promises';
 
+test('black waves 71 fit above the face, cost no extra and survive reload and PNG export',async({page})=>{
+ await page.goto('/');
+ const hair=await page.evaluate(async()=>(await import('./catalog.js')).default.find(p=>p.id==='hair-waves-black-71'));
+ expect(hair.price).toBe(0);expect(hair.name).toContain('71 ·');
+ await page.locator(`[data-part="${hair.id}"]`).click();
+ await expect(page.locator('#total')).toHaveText(/550/);
+ await page.reload();await expect(page.locator('#figure [data-layer="hair"]')).toHaveAttribute('href',hair.image);
+ const pending=page.waitForEvent('download');await exportDraftPng(page);expect(await (await pending).failure()).toBeNull();
+ const color=await page.evaluate(async()=>{
+  const image=new Image();image.src=document.querySelector('#test-figure-png').href;await image.decode();
+  const canvas=document.createElement('canvas');canvas.width=1200;canvas.height=1440;
+  const ctx=canvas.getContext('2d');ctx.drawImage(image,0,0);return [...ctx.getImageData(600,360,1,1).data];
+ });
+ expect(color[3]).toBeGreaterThan(240);expect(Math.max(...color.slice(0,3))).toBeLessThan(150);
+});
+
 test('hairstyle 70 retains its centered curls after reload and PNG export',async({page})=>{
  await page.goto('/');
  const hair=await page.evaluate(async()=>(await import('./catalog.js')).default.find(p=>p.id==='hair-curly-brown-70'));
@@ -34,7 +50,7 @@ test('all renewed hairstyles keep facial features clear, cover the stud and reta
  const failures=await page.evaluate(async()=>{
   const catalog=(await import('./catalog.js')).default,failures=[];
   const hairs=catalog.filter(p=>p.category==='hair');
-  if(hairs.length!==70||!hairs.some(p=>p.id==='hair-curly-brown-70')||hairs.filter(p=>p.id.startsWith('hair-renewed-')).length!==53||hairs.filter(p=>p.id.startsWith('hair-glossy-')).length!==7||hairs.filter(p=>p.id.startsWith('hair-headwear-')).length!==7||hairs.filter(p=>/hair-catalog-cap-(black|white)$/.test(p.id)).length!==2)failures.push('obsolete or missing hairstyles');
+  if(hairs.length!==71||!hairs.some(p=>p.id==='hair-curly-brown-70')||hairs.filter(p=>p.id.startsWith('hair-renewed-')).length!==53||hairs.filter(p=>p.id.startsWith('hair-glossy-')).length!==7||hairs.filter(p=>p.id.startsWith('hair-headwear-')).length!==7||hairs.filter(p=>/hair-catalog-cap-(black|white)$/.test(p.id)).length!==2)failures.push('obsolete or missing hairstyles');
   for(const hair of hairs){
    const image=new Image();image.src=hair.image;await image.decode();
    const canvas=document.createElement('canvas');canvas.width=600;canvas.height=720;

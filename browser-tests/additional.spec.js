@@ -2,21 +2,40 @@ import {test,expect} from '@playwright/test';
 const amount=async(page,selector='#total')=>Number((await page.locator(selector).innerText()).replace(/\D/g,''));
 const choose=async(page,category,id)=>{await page.locator(`[data-category="${category}"]`).click();await page.locator(`[data-part="${id}"]`).click();};
 
+test('fairy lights cost 100 and appear with the tree in the saved cart and order',async({page})=>{
+ await page.goto('/');
+ await choose(page,'additional','additional-snowy-tree');await choose(page,'additional','additional-fairy-lights');
+ await expect(page.locator('[data-additional-item]')).toHaveCount(2);
+ expect(await amount(page)).toBe(750);
+ await expect(page.locator('[data-additional-item="additional-fairy-lights"]')).toContainText('100 ₽');
+ await page.locator('#add-cart').click();await expect(page.locator('.cart-additional')).toHaveCount(2);
+ await page.reload();expect(await amount(page,'#cart-total')).toBe(750);
+ const item=await page.evaluate(()=>JSON.parse(localStorage.getItem('teuilor-cart-v1')).items[0]);
+ expect(item.details.find(p=>p.id==='additional-fairy-lights')?.price).toBe(100);
+ await page.evaluate(()=>{
+  window.__lightTexts=[];const fill=CanvasRenderingContext2D.prototype.fillText;
+  CanvasRenderingContext2D.prototype.fillText=function(text,...args){window.__lightTexts.push(String(text));return fill.call(this,text,...args);};
+ });
+ const pending=page.waitForEvent('download');await page.locator('#save-png').click();expect(await (await pending).failure()).toBeNull();
+ expect(await page.evaluate(()=>window.__lightTexts.join(' '))).toContain('Гирлянда');
+});
+
 test('multiple additions persist, export every thumbnail without clipping and can be removed separately',async({page})=>{
  await page.goto('/');
  const items=await page.evaluate(async()=>(await import('./catalog.js')).default.filter(p=>p.category==='additional'));
+ const expectedTotal=950+items.reduce((sum,part)=>sum+part.price,0);
  await choose(page,'altar','altar-photo-03');
  await page.locator('[data-category="additional"]').click();
  for(const part of items)await page.locator(`[data-part="${part.id}"]`).click();
- await expect(page.locator('[data-additional-item]')).toHaveCount(7);
- await expect(page.locator('#catalog [aria-pressed="true"]')).toHaveCount(7);
- expect(await amount(page)).toBe(1750);
- await page.reload();await expect(page.locator('[data-additional-item]')).toHaveCount(7);
- await page.locator('#add-cart').click();await expect(page.locator('.cart-additional')).toHaveCount(7);
- expect(await amount(page,'#cart-total')).toBe(1750);
- await page.reload();await expect(page.locator('.cart-additional')).toHaveCount(7);
+ await expect(page.locator('[data-additional-item]')).toHaveCount(items.length);
+ await expect(page.locator('#catalog [aria-pressed="true"]')).toHaveCount(items.length);
+ expect(await amount(page)).toBe(expectedTotal);
+ await page.reload();await expect(page.locator('[data-additional-item]')).toHaveCount(items.length);
+ await page.locator('#add-cart').click();await expect(page.locator('.cart-additional')).toHaveCount(items.length);
+ expect(await amount(page,'#cart-total')).toBe(expectedTotal);
+ await page.reload();await expect(page.locator('.cart-additional')).toHaveCount(items.length);
  const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('teuilor-cart-v1')));
- expect(saved.items[0].details.filter(p=>p.category==='additional')).toHaveLength(7);
+ expect(saved.items[0].details.filter(p=>p.category==='additional')).toHaveLength(items.length);
  await page.evaluate(()=>{
   window.__multiImages=[];window.__multiText=[];
   const draw=CanvasRenderingContext2D.prototype.drawImage,fill=CanvasRenderingContext2D.prototype.fillText;
@@ -26,7 +45,7 @@ test('multiple additions persist, export every thumbnail without clipping and ca
  const pending=page.waitForEvent('download');await page.locator('#save-png').click();expect(await (await pending).failure()).toBeNull();
  const result=await page.evaluate(()=>({images:window.__multiImages,text:window.__multiText.join(' ')}));
  const previews=[saved.items[0].altarPreview,...saved.items[0].additionalPreviews];
- const thumbs=result.images.filter(img=>previews.includes(img.src));expect(thumbs).toHaveLength(8);
+ const thumbs=result.images.filter(img=>previews.includes(img.src));expect(thumbs).toHaveLength(items.length+1);
  for(const image of thumbs){const [x,y,w,h]=image.box;expect(y+h).toBeLessThan(image.height);expect(x+w).toBeLessThan(1400);}
  for(let i=0;i<thumbs.length;i++)for(let j=i+1;j<thumbs.length;j++){
   const [ax,ay,aw,ah]=thumbs[i].box,[bx,by,bw,bh]=thumbs[j].box;
@@ -36,9 +55,9 @@ test('multiple additions persist, export every thumbnail without clipping and ca
  expect(result.text).toContain('любая картинка');
  await page.locator('[data-cart-edit]').click();
  await page.locator('[data-remove-additional="additional-snowy-tree"]').click();
- await expect(page.locator('[data-additional-item]')).toHaveCount(6);
+ await expect(page.locator('[data-additional-item]')).toHaveCount(items.length-1);
  await page.locator('#add-cart').click();await expect(page.locator('#cancel-edit')).toBeHidden();
- expect(await amount(page,'#cart-total')).toBe(1650);await expect(page.locator('.cart-additional')).toHaveCount(6);
+ expect(await amount(page,'#cart-total')).toBe(expectedTotal-100);await expect(page.locator('.cart-additional')).toHaveCount(items.length-1);
  await page.locator('[data-cart-edit]').click();await choose(page,'additional','additional-none');
  await expect(page.locator('#order-additional')).toBeHidden();
  await page.locator('#add-cart').click();await expect(page.locator('#cancel-edit')).toBeHidden();expect(await amount(page,'#cart-total')).toBe(950);
@@ -92,11 +111,11 @@ test('additional products show below the figure independently of altars and expl
  expect(tabs.indexOf('additional')).toBe(tabs.indexOf('altar')+1);
  const catalog=await page.evaluate(async()=>(await import('./catalog.js')).default);
  const items=catalog.filter(p=>p.category==='additional');
- expect(items).toHaveLength(7);
+ expect(items).toHaveLength(8);
  const figure=await page.locator('#figure').innerHTML();
  await page.locator('[data-category="additional"]').click();
  await expect(page.locator('#additional-note')).toContainText('любая картинка');
- await expect(page.locator('[data-part]')).toHaveCount(8);
+ await expect(page.locator('[data-part]')).toHaveCount(9);
  for(const item of items){
   await page.locator(`[data-part="${item.id}"]`).click();
   expect(item.price).toBe(item.id==='additional-card'?200:100);
