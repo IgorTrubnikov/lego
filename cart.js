@@ -7,6 +7,7 @@ export const packagingOptions=[
  {id:'ball-stand',name:'Шар на подставке',price:1500,includesFirst:true,characterPrice:400},
  {id:'ball-ribbon',name:'Шар на ленте',price:800,characterPrice:400},
  {id:'frame-10x15',name:'Рамка 10×15',price:1150},
+ {id:'frame-15x15',name:'Рамка 15×15',price:1250},
  {id:'frame-15x21',name:'Рамка 15×21',price:1250},
  {id:'frame-20x20',name:'Рамка 20×20',price:1350},
  {id:'keychain',name:'Брелок с круглым кольцом',price:650,includesFirst:true,capacity:1},

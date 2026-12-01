@@ -8,6 +8,19 @@ const move=async(page,index,group)=>{const id=(await state(page)).items[index].i
 const character=async(page,index)=>page.locator(`[data-cart-item="${(await state(page)).items[index].id}"]`);
 const download=async page=>{const pending=page.waitForEvent('download');await page.locator('#save-png').click();const file=await pending;expect(await file.failure()).toBeNull();return readFile(await file.path());};
 const recordText=page=>page.evaluate(()=>{window.__orderTexts=[];const fill=CanvasRenderingContext2D.prototype.fillText;CanvasRenderingContext2D.prototype.fillText=function(text,...args){window.__orderTexts.push(String(text));return fill.call(this,text,...args);};});
+test('15x15 frame matches 15x21 pricing and preserves its format in the cart and order PNG',async({page})=>{
+ await page.goto('/');await choose(page,'accessory','accessory-catalog-gamepad');
+ await add(page,1);for(let i=2;i<=4;i++)await add(page,i);
+ const frame=await createGroup(page,'frame-15x15');
+ for(let i=0;i<4;i++)await move(page,i,frame);
+ expect(await amount(page)).toBe(2900); // 1250 + 3 × 400 + 350 + 100 accessory.
+ await page.reload();expect(await amount(page)).toBe(2900);
+ await expect(page.locator(`[data-group="${frame}"] .cart-group-heading h3`)).toHaveText('Рамка 15×15 №1');
+ await recordText(page);await download(page);
+ const text=await page.evaluate(()=>window.__orderTexts.join(' ').replace(/\u00a0/g,' '));
+ expect(text).toContain('Рамка 15×15 №1');expect(text).toContain('Итого за весь заказ: 2 900 ₽');
+ expect(text).toContain('Рамка 1 250 ₽; первые три фигурки по 400 ₽, с четвёртой по 350 ₽.');
+});
 test('both ball formats keep every paid character at 400 and extras separate after moves, reload and PNG export',async({page})=>{
  await page.goto('/');
  await choose(page,'accessory','accessory-catalog-gamepad');

@@ -64,8 +64,8 @@ test('standalone characters always cost 550, including the fourth and later',()=
  const cart={...newCart(),items:['a','b','c','d'].map(id=>item(id))};assert.equal(cartTotals(cart).total,2200);assert.equal(cartTotals(cart).ready,true);
 });
 test('each frame charges its empty price and the first three at 400, then 350',()=>{
- assert.deepEqual(packagingOptions.map(p=>p.price),[0,1500,1500,800,1150,1250,1350,650,675,2500]);
- for(const [type,price] of [['frame-10x15',1150],['frame-15x21',1250],['frame-20x20',1350]]){
+ assert.deepEqual(packagingOptions.map(p=>p.price),[0,1500,1500,800,1150,1250,1250,1350,650,675,2500]);
+ for(const [type,price] of [['frame-10x15',1150],['frame-15x15',1250],['frame-15x21',1250],['frame-20x20',1350]]){
   const cart={...newCart(),groups:[group('f',type)],items:['a','b','c','d','e'].map(id=>item(id,[],'f'))};
   const t=cartTotals(cart);assert.deepEqual(t.lines.map(l=>l.base),[400,400,400,350,350]);assert.equal(t.total,price+1900);
  }
