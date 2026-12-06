@@ -4,9 +4,19 @@ import assert from 'node:assert/strict';
 import {mkdtemp,mkdir,writeFile,readFile,rm,rename} from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import {collectParts,folders,imageSize,accessoryGroups} from '../scripts/build.mjs';
+import {collectParts,folders,imageSize,accessoryGroups,hairDisplayNumbers} from '../scripts/build.mjs';
 import {replacePreparedHair} from '../scripts/prepare-renewed-hair.mjs';
 const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 720"><rect x="224" y="190" width="152" height="130"/></svg>';
+test('inserted hairstyle 22 shifts later display numbers without changing legacy IDs or URLs',async()=>{
+ const hair=(await collectParts(new URL('../',import.meta.url).pathname)).filter(p=>p.category==='hair');
+ const numbers=hair.map(p=>Number(p.name.split(' · ')[0])).sort((a,b)=>a-b);
+ assert.deepEqual(numbers,Array.from({length:72},(_,i)=>i+1));
+ const index=hair.findIndex(p=>p.id==='hair-quiff-gold-22');
+ assert.equal(hair[index].name,'22 · Золотистая с объёмным зачёсом');
+ assert.equal(hair[index-1].id,'hair-renewed-30');assert.equal(hair[index+1].id,'hair-renewed-42');
+ assert.ok(hair[index+1].name.startsWith('23 · '));
+ assert.match(decodeURIComponent(hair[index+1].image),/renewed-42__0__22 · /);
+});
 async function fixture(fn){const root=await mkdtemp(path.join(os.tmpdir(),'teuilor-catalog-'));try{for(const f of Object.keys(folders)){await mkdir(path.join(root,f));await writeFile(path.join(root,f,'test__250__Деталь.svg'),f==='skirts'?svg.replace('<svg ','<svg data-skirt-mode="overlay" '):svg);}await fn(root);}finally{await rm(root,{recursive:true,force:true});}}
 test('discovers all folders and encodes file URLs for GitHub project pages',()=>fixture(async root=>{
  const parts=await collectParts(root);assert.equal(parts.length,Object.keys(folders).length);
@@ -163,7 +173,7 @@ test('animal ordering uses explicit catalog order while preserving permanent IDs
 test('seven additional original hairpieces retain numbers, zero prices and requested neighbors',async()=>{
  const manifest=JSON.parse(await readFile(new URL('../scripts/additional-hair-manifest.json',import.meta.url),'utf8'));
  const hair=(await collectParts(new URL('../',import.meta.url).pathname)).filter(p=>p.category==='hair');
- assert.equal(hair.length,71);
+ assert.equal(hair.length,72);
  assert.deepEqual(manifest.map(p=>p.displayNumber),[56,57,58,59,60,61,62]);
  const index=id=>hair.findIndex(p=>p.id===id);
  assert.equal(index('hair-glossy-02'),index('hair-renewed-53')+1);
@@ -173,10 +183,10 @@ test('seven additional original hairpieces retain numbers, zero prices and reque
  const oldManifest=JSON.parse(await readFile(new URL('../scripts/renewed-hair-manifest.json',import.meta.url),'utf8'));
  const old=hair.filter(p=>p.id.startsWith('hair-renewed-'));
  assert.deepEqual(old.map(p=>p.id),[...oldManifest].sort((a,b)=>a.catalogOrder-b.catalogOrder).map(p=>'hair-renewed-'+String(p.number).padStart(2,'0')));
- for(const part of oldManifest)assert.ok(old.find(p=>p.id==='hair-renewed-'+String(part.number).padStart(2,'0')).name.startsWith(String(part.displayNumber).padStart(2,'0')+' · '));
+ for(const part of oldManifest)assert.ok(old.find(p=>p.id==='hair-renewed-'+String(part.number).padStart(2,'0')).name.startsWith(String(hairDisplayNumbers['hair-renewed-'+String(part.number).padStart(2,'0')]??part.displayNumber).padStart(2,'0')+' · '));
  for(const entry of manifest){
   const part=hair.find(p=>p.id==='hair-'+entry.slug);
-  assert.equal(part.name,entry.displayNumber+' · '+entry.name);
+  assert.equal(part.name,(hairDisplayNumbers[part.id]??entry.displayNumber)+' · '+entry.name);
   assert.equal(part.price,0);
   assert.equal(part.catalogOrder,entry.catalogOrder);
   assert.match(part.image,/\?v=[a-f0-9]{12}$/);
@@ -198,10 +208,10 @@ test('reimporting the original hair collection preserves later styles, caps and 
 }));
 
 
-test('headwear is numbered 63–69 and included in the figure price',async()=>{
+test('headwear is numbered 64–70 and included in the figure price',async()=>{
  const hair=(await collectParts(new URL('../',import.meta.url).pathname)).filter(p=>p.id.startsWith('hair-headwear-'));
  assert.equal(hair.length,7);
- assert.deepEqual(hair.map(p=>Number(p.name.split(' · ')[0])),[63,64,65,66,67,68,69]);
+ assert.deepEqual(hair.map(p=>Number(p.name.split(' · ')[0])),[64,65,66,67,68,69,70]);
  assert.ok(hair.every(p=>p.price===0&&p.previewBox));
 });
 
@@ -215,11 +225,11 @@ test('sixteen additional suits preserve the original collection and stable numbe
  assert.ok(added.every(p=>p.price===550&&p.previewBox==='133 311 334 391'));
 });
 
-test('six retained additional faces preserve previous heads and source order without extra charge',async()=>{
+test('seven retained additional faces preserve previous heads and source order without extra charge',async()=>{
  const faces=(await collectParts(new URL('../',import.meta.url).pathname)).filter(p=>p.category==='face');
- assert.equal(faces.length,72);assert.equal(faces.filter(p=>p.id.startsWith('face-catalog-')).length,66);
+ assert.equal(faces.length,73);assert.equal(faces.filter(p=>p.id.startsWith('face-catalog-')).length,66);
  const added=faces.filter(p=>p.id.startsWith('face-additional-'));
- assert.deepEqual(added.map(p=>Number(p.name.split(' · ')[0])),[67,68,71,72,73,74]);
+ assert.deepEqual(added.map(p=>Number(p.name.split(' · ')[0])),[67,68,71,72,73,74,75]);
  assert.ok(added.every(p=>p.price===0&&p.previewBox==='218 167 164 159'));
 });
 

@@ -10,6 +10,8 @@ export const accessoryGroups=JSON.parse(await readFile(new URL('./accessory-orde
 const accessorySlugs=accessoryGroups.flatMap(group=>group.slugs);
 if(new Set(accessorySlugs).size!==accessorySlugs.length)throw new Error('Duplicate accessory in accessory-order.json');
 const accessoryOrder=new Map(accessorySlugs.map((slug,index)=>['accessory-catalog-'+slug,index+1]));
+// Visible numbers can change while asset URLs and saved selection IDs stay stable.
+export const hairDisplayNumbers=JSON.parse(await readFile(new URL('./hair-display-numbers.json',import.meta.url),'utf8'));
 
 export const folders = { haircuts:'hair', faces:'face', clothes:'torso', pants:'legs', skirts:'skirt', suits:'suit', accessories:'accessory', animals:'animal', transport:'transport', children:'children', altars:'altar', additional:'additional' };
 const size = { width:600, height:720 };
@@ -59,7 +61,8 @@ export async function collectParts(root) {
       const match=filename.match(/^([a-z0-9]+(?:-[a-z0-9]+)*)__([0-9]+)__(.{1,45})\.(png|webp|svg)$/i);
       if(!match)throw new Error(`${folder}/${filename}: используйте slug__цена__Название.png (или .webp/.svg)`);
       const [,slug,rawPrice,rawName,format]=match;
-      const price=Number(rawPrice), name=rawName.trim(), id=category+'-'+slug.toLowerCase();
+      const price=Number(rawPrice), id=category+'-'+slug.toLowerCase();
+      const name=category==='hair'&&hairDisplayNumbers[id]?rawName.trim().replace(/^\d+(?=\s*·)/,String(hairDisplayNumbers[id]).padStart(2,'0')):rawName.trim();
       if(!name || !Number.isSafeInteger(price)||price>100000)throw new Error(`${folder}/${filename}: неверное название или цена (0–100000 ₽)`);
       if(ids.has(id))throw new Error(`${folder}/${filename}: повторяется идентификатор ${id}`);
       const data=await readFile(path.join(root,folder,filename));

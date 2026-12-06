@@ -2,10 +2,38 @@ import {exportDraftPng} from './helpers/figure-export.js';
 import {test,expect} from '@playwright/test';
 import {readFile} from 'node:fs/promises';
 
+test('new glasses face and hairstyle 22 persist in the cart and order with shifted later numbers',async({page})=>{
+ await page.goto('/');
+ const catalog=await page.evaluate(async()=>(await import('./catalog.js')).default);
+ const hairs=catalog.filter(p=>p.category==='hair');
+ expect(hairs.map(p=>Number(p.name.split(' · ')[0])).sort((a,b)=>a-b)).toEqual(Array.from({length:72},(_,i)=>i+1));
+ const hair=catalog.find(p=>p.id==='hair-quiff-gold-22'),face=catalog.find(p=>p.id==='face-additional-75');
+ expect(hair.price).toBe(0);expect(face.price).toBe(0);
+ expect(catalog.find(p=>p.id==='hair-renewed-42').name).toMatch(/^23 · /);
+ await page.locator(`[data-part="${hair.id}"]`).click();
+ await page.locator('[data-category="face"]').click();await page.locator(`[data-part="${face.id}"]`).click();
+ await expect(page.locator('#total')).toHaveText(/550/);
+ await page.reload();
+ await expect(page.locator('#figure [data-layer="face"]')).toHaveAttribute('href',face.image);
+ await expect(page.locator('#figure [data-layer="hair"]')).toHaveAttribute('href',hair.image);
+ await page.locator('#add-cart').click();await expect(page.locator('.cart-item')).toHaveCount(1);
+ await page.reload();
+ const item=await page.evaluate(()=>JSON.parse(localStorage.getItem('teuilor-cart-v1')).items[0]);
+ expect(item.details.find(p=>p.category==='hair').name).toBe('22 · Золотистая с объёмным зачёсом');
+ expect(item.details.find(p=>p.category==='face').name).toBe('75 · Очки и красные губы');
+ await page.evaluate(()=>{
+  window.__newPartsTexts=[];const fill=CanvasRenderingContext2D.prototype.fillText;
+  CanvasRenderingContext2D.prototype.fillText=function(text,...args){window.__newPartsTexts.push(String(text));return fill.call(this,text,...args);};
+ });
+ const pending=page.waitForEvent('download');await page.locator('#save-png').click();expect(await (await pending).failure()).toBeNull();
+ const text=await page.evaluate(()=>window.__newPartsTexts.join(' '));
+ expect(text).toContain('22 · Золотистая с объёмным зачёсом');expect(text).toContain('75 · Очки и красные губы');
+});
+
 test('black waves 71 fit above the face, cost no extra and survive reload and PNG export',async({page})=>{
  await page.goto('/');
  const hair=await page.evaluate(async()=>(await import('./catalog.js')).default.find(p=>p.id==='hair-waves-black-71'));
- expect(hair.price).toBe(0);expect(hair.name).toContain('71 ·');
+ expect(hair.price).toBe(0);expect(hair.name).toContain('72 ·');
  await page.locator(`[data-part="${hair.id}"]`).click();
  await expect(page.locator('#total')).toHaveText(/550/);
  await page.reload();await expect(page.locator('#figure [data-layer="hair"]')).toHaveAttribute('href',hair.image);
@@ -21,7 +49,7 @@ test('black waves 71 fit above the face, cost no extra and survive reload and PN
 test('hairstyle 70 retains its centered curls after reload and PNG export',async({page})=>{
  await page.goto('/');
  const hair=await page.evaluate(async()=>(await import('./catalog.js')).default.find(p=>p.id==='hair-curly-brown-70'));
- expect(hair.price).toBe(0);expect(hair.name).toBe('70 · Каштановые локоны с пробором');
+ expect(hair.price).toBe(0);expect(hair.name).toBe('71 · Каштановые локоны с пробором');
  const order=await page.evaluate(async()=>(await import('./catalog.js')).default.filter(p=>p.category==='hair').map(p=>p.id));
  expect(order[order.indexOf(hair.id)+1]).toBe('hair-headwear-beanie-gray');
  await page.locator(`[data-part="${hair.id}"]`).click();
@@ -50,7 +78,7 @@ test('all renewed hairstyles keep facial features clear, cover the stud and reta
  const failures=await page.evaluate(async()=>{
   const catalog=(await import('./catalog.js')).default,failures=[];
   const hairs=catalog.filter(p=>p.category==='hair');
-  if(hairs.length!==71||!hairs.some(p=>p.id==='hair-curly-brown-70')||hairs.filter(p=>p.id.startsWith('hair-renewed-')).length!==53||hairs.filter(p=>p.id.startsWith('hair-glossy-')).length!==7||hairs.filter(p=>p.id.startsWith('hair-headwear-')).length!==7||hairs.filter(p=>/hair-catalog-cap-(black|white)$/.test(p.id)).length!==2)failures.push('obsolete or missing hairstyles');
+  if(hairs.length!==72||!hairs.some(p=>p.id==='hair-curly-brown-70')||hairs.filter(p=>p.id.startsWith('hair-renewed-')).length!==53||hairs.filter(p=>p.id.startsWith('hair-glossy-')).length!==7||hairs.filter(p=>p.id.startsWith('hair-headwear-')).length!==7||hairs.filter(p=>/hair-catalog-cap-(black|white)$/.test(p.id)).length!==2)failures.push('obsolete or missing hairstyles');
   for(const hair of hairs){
    const image=new Image();image.src=hair.image;await image.decode();
    const canvas=document.createElement('canvas');canvas.width=600;canvas.height=720;
@@ -63,7 +91,7 @@ test('all renewed hairstyles keep facial features clear, cover the stud and reta
    for(let py=0;py<720;py++)for(let px=0;px<600;px++)if(pixels[(py*600+px)*4+3]>32){count++;left=Math.min(left,px);right=Math.max(right,px);top=Math.min(top,py);if(px<x||py<y||px>=x+w||py>=y+h)outside++;}
    if(!count||outside)failures.push(hair.id+': empty or cropped preview');
    if(hair.id.startsWith('hair-renewed-')){
-    const number=Number(hair.name.split(' · ')[0]);
+    const number=Number(decodeURIComponent(hair.image).split('__')[2].split(' · ')[0]);
     const maxWidth=[31,32,33].includes(number)?253:[34,35,36,37].includes(number)?236:[49,50,51,52,53].includes(number)?226:220;
     if(right-left+1>maxWidth||top<115)failures.push(hair.id+': oversized on the 152px head');
     const centers=[];

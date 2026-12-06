@@ -2,11 +2,11 @@ import {readFile} from 'node:fs/promises';
 import {exportDraftPng} from './helpers/figure-export.js';
 import {test,expect} from '@playwright/test';
 
-test('all 72 heads load transparently, select, update price and survive reload',async({page})=>{
+test('all 73 heads load transparently, select, update price and survive reload',async({page})=>{
  test.setTimeout(90_000);const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto('/');await page.locator('[data-category="face"]').click();
  const catalog=await page.evaluate(async()=>(await import('./catalog.js')).default);
- const faces=catalog.filter(p=>p.category==='face');expect(faces).toHaveLength(72);
+ const faces=catalog.filter(p=>p.category==='face');expect(faces).toHaveLength(73);
  expect(faces.every(p=>p.price===0&&/^face-(catalog|additional)-\d\d$/.test(p.id))).toBe(true);
  const artwork=await page.evaluate(async faces=>Promise.all(faces.map(async face=>{
   const img=new Image();img.src=face.image;await img.decode();
@@ -38,10 +38,10 @@ for(const retired of ['face-glasses','face-additional-69','face-additional-70'])
 });
 
 
-test('all six retained added heads persist and appear in PNG with their own face print',async({page})=>{
+test('all seven retained added heads persist and appear in PNG with their own face print',async({page})=>{
  test.setTimeout(90_000);await page.goto('/');
  const faces=await page.evaluate(async()=>(await import('./catalog.js')).default.filter(p=>p.id.startsWith('face-additional-')));
- expect(faces).toHaveLength(6);
+ expect(faces).toHaveLength(7);
  for(const face of faces){
   await page.locator('[data-category="face"]').click();await page.locator(`[data-part="${face.id}"]`).click();
   await expect(page.locator('#total')).toHaveText(/550/);await page.reload();

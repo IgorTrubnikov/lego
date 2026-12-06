@@ -4,6 +4,13 @@ import {withOptionalChoices,initialSelection,totalPrice,choosePart} from '../par
 const item=(id,details=[],groupId='none')=>({id,groupId,selection:{...initialSelection},preview:'data:image/webp;base64,YQ==',details});
 const detail=(id,category,price)=>({id,category,label:category,name:id,price});
 const group=(id,type)=>({id,type});
+test('renumbered hair names refresh without changing a saved selection or preview',()=>{
+ const old={...item('old',[{...detail('hair-renewed-42','hair',0),name:'22 · Рыжевато-каштановые кудри'}]),selection:{...initialSelection,hair:'hair-renewed-42'}};
+ const updated=refreshCart({...newCart(),items:[old]},[{id:'hair-renewed-42',category:'hair',name:'23 · Рыжевато-каштановые кудри',price:0,image:'hair.svg'}]);
+ assert.equal(updated.items[0].unavailable,false);assert.equal(updated.items[0].preview,old.preview);
+ assert.equal(updated.items[0].selection.hair,old.selection.hair);
+ assert.equal(updated.items[0].details[0].name,'23 · Рыжевато-каштановые кудри');
+});
 test('stand and ribbon balls use 400 per paid character at every position and charge extras in full',()=>{
  for(const [type,price,bases] of [
   ['ball-stand',1500,[0,400,400,400,400]],
