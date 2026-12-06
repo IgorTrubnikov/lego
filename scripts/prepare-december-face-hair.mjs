@@ -44,7 +44,7 @@ try{
  },{sheet,reference,blank});
  const faceName='75 · Очки и красные губы',faceVersion=createHash('sha256').update(Buffer.from(raster,'base64')).digest('hex').slice(0,12);
  await writeFile(path.join(root,`faces/additional-75__0__${faceName}.svg`),`<svg xmlns="http://www.w3.org/2000/svg" width="600" height="720" viewBox="0 0 600 720" data-preview-box="218 167 164 159" data-asset-version="${faceVersion}"><title>${faceName}</title><image width="600" height="720" href="data:image/png;base64,${raster}"/></svg>\n`);
- const out=path.join(temp,'hair.webp'),width=210,x=195,y=112;
+ const out=path.join(temp,'hair.webp'),width=192,x=204,y=121;
  const sprite=path.join(temp,'hair.png');
  magick([source,'-crop','887x887+887+0','+repage','-channel','A','-fx','u<0.15?0:u','+channel','-trim','+repage','-filter','Lanczos','-resize',width+'x',sprite]);
  const height=Number(magick(['identify','-format','%h',sprite]));
