@@ -1,6 +1,8 @@
 import {exportDraftPng} from './helpers/figure-export.js';
 import {test,expect} from '@playwright/test';
 import {readFile} from 'node:fs/promises';
+// Artwork checks refer to original source styles, independent of visible renumbering.
+const sourceHairIds=Object.fromEntries(JSON.parse(await readFile(new URL('../scripts/renewed-hair-manifest.json',import.meta.url),'utf8')).map(part=>[part.displayNumber,'hair-renewed-'+String(part.number).padStart(2,'0')]));
 
 test('new glasses face and hairstyle 22 persist in the cart and order with shifted later numbers',async({page})=>{
  await page.goto('/');
@@ -206,9 +208,9 @@ test('hairline joins every head without a transparent forehead gap',async({page}
 
 test('15 uses exactly the silhouette of 10 in black and 28 retains its natural proportions',async({page})=>{
  await page.goto('/');
- const result=await page.evaluate(async()=>{
+ const result=await page.evaluate(async sourceHairIds=>{
   const catalog=(await import('./catalog.js')).default;
-  const find=n=>catalog.find(p=>p.category==='hair'&&p.name.startsWith(n+' ·'));
+  const find=n=>catalog.find(p=>p.id===sourceHairIds[n]);
   const pixels=async part=>{const i=new Image();i.src=part.image;await i.decode();const c=document.createElement('canvas');c.width=600;c.height=720;const ctx=c.getContext('2d');ctx.drawImage(i,0,0);return ctx.getImageData(0,0,600,720).data;};
   const [brown,black]=await Promise.all([pixels(find('10')),pixels(find('15'))]);
   let alphaDifference=0,blackLight=0,brownLight=0,count=0,nonNeutral=0;
@@ -218,7 +220,7 @@ test('15 uses exactly the silhouette of 10 in black and 28 retains its natural p
   }
   const b28=find('28').previewBox.split(' ').map(Number),p27=find('27').previewBox;
   return {alphaDifference,darker:blackLight<brownLight,nonNeutral,count,ratio:(b28[2]-12)/(b28[3]-12),matched:[find('44'),find('45')].every(p=>p.previewBox===p27)};
- });
+ },sourceHairIds);
  expect(result.alphaDifference).toBeLessThanOrEqual(1);expect(result.darker).toBe(true);
  expect(result.count).toBeGreaterThan(1000);expect(result.nonNeutral).toBe(0);
  expect(result.ratio).toBeGreaterThan(1.19);expect(result.ratio).toBeLessThan(1.22);
@@ -228,9 +230,10 @@ test('15 uses exactly the silhouette of 10 in black and 28 retains its natural p
 
 test('19–21 finish at matching cheek heights and 32 is centered on the face opening',async({page})=>{
  await page.goto('/');
- const fitted=await page.evaluate(async()=>{
+ const fitted=await page.evaluate(async sourceHairIds=>{
   const catalog=(await import('./catalog.js')).default;
-  return Promise.all(catalog.filter(p=>p.category==='hair'&&['19','20','21','32'].some(n=>p.name.startsWith(n+' ·'))).map(async part=>{
+  return Promise.all([19,20,21,32].map(async number=>{
+   const part=catalog.find(p=>p.id===sourceHairIds[number]);
    const image=new Image();image.src=part.image;await image.decode();
    const canvas=document.createElement('canvas');canvas.width=600;canvas.height=720;
    const ctx=canvas.getContext('2d');ctx.drawImage(image,0,0);const data=ctx.getImageData(0,0,600,720).data;
@@ -238,9 +241,9 @@ test('19–21 finish at matching cheek heights and 32 is centered on the face op
    const bottom=(left,right)=>{let bottom=0;for(let y=220;y<310;y++)for(let x=left;x<right;x++)if(alpha(x,y)>128)bottom=y;return bottom;};
    const centers=[];
    for(let y=230;y<=260;y+=5){let left=300,right=300;while(left>200&&alpha(left,y)<128)left--;while(right<400&&alpha(right,y)<128)right++;centers.push((left+right)/2);}
-   return {number:Number(part.name.split(' · ')[0]),left:bottom(220,240),right:bottom(360,380),centers};
+   return {number,left:bottom(220,240),right:bottom(360,380),centers};
   }));
- });
+ },sourceHairIds);
  expect(fitted).toHaveLength(4);
  for(const fit of fitted){
   if(fit.number===32){for(const center of fit.centers)expect(Math.abs(center-300)).toBeLessThanOrEqual(1);}
