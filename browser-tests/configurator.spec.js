@@ -122,7 +122,7 @@ test('all animal cutouts load with transparent backgrounds inside their assembly
    return {id:part.id,width:image.width,height:image.height,visible,outside};
   }));
  });
- expect(checks).toHaveLength(39);
+ expect(checks).toHaveLength(42);
  for(const check of checks){
   expect([check.width,check.height],check.id).toEqual([600,720]);
   expect(check.visible,check.id).toBeGreaterThan(500);
