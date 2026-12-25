@@ -111,14 +111,15 @@ test('additional products show below the figure independently of altars and expl
  expect(tabs.indexOf('additional')).toBe(tabs.indexOf('altar')+1);
  const catalog=await page.evaluate(async()=>(await import('./catalog.js')).default);
  const items=catalog.filter(p=>p.category==='additional');
- expect(items).toHaveLength(8);
+ expect(items).toHaveLength(9);
+ expect(items.find(p=>p.id==='additional-gift-box')).toMatchObject({name:'Коробка с открыткой и наклейками',price:150});
  const figure=await page.locator('#figure').innerHTML();
  await page.locator('[data-category="additional"]').click();
  await expect(page.locator('#additional-note')).toContainText('любая картинка');
- await expect(page.locator('[data-part]')).toHaveCount(9);
+ await expect(page.locator('[data-part]')).toHaveCount(10);
  for(const item of items){
   await page.locator(`[data-part="${item.id}"]`).click();
-  expect(item.price).toBe(item.id==='additional-card'?200:100);
+  expect(item.price).toBe(({'additional-card':200,'additional-gift-box':150})[item.id]??100);
   expect(await amount(page)).toBe(550+item.price);
   expect(await page.locator('#figure').innerHTML()).toBe(figure);
   await expect(page.locator('#additional-art [data-layer="additional"]')).toHaveAttribute('href',item.image);
