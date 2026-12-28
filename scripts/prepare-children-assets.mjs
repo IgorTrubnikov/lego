@@ -1,44 +1,56 @@
-// Prepare three children options from a transparent three-column sheet.
-// Usage: node scripts/prepare-children-assets.mjs children.png
-import {spawnSync} from 'node:child_process';
-import {readFileSync,writeFileSync,mkdirSync,mkdtempSync,rmSync} from 'node:fs';
+// node scripts/prepare-children-assets.mjs <folder with nine transparent source PNGs>
+import {chromium} from 'playwright';
+import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import path from 'node:path';
-import os from 'node:os';
 import {fileURLToPath} from 'node:url';
-import {escapeHtml} from '../parts.js';
+
 const root=fileURLToPath(new URL('../',import.meta.url));
-const items=[
- ['stroller-black','Коляска чёрная',220,260],
- ['stroller-pink','Коляска розовая',220,260],
- ['infant','Младенец',120,190]
+const source=process.argv[2];
+if(!source)throw Error('Specify the directory containing stroller-*.png, infant.png and infant-*.png');
+const products=[
+ ['stroller-black','Чёрная коляска'],['stroller-blue','Голубая коляска'],
+ ['stroller-lilac','Фиолетовая коляска'],['stroller-pink','Розовая коляска'],
+ ['infant-brown','Малыш в коричневом'],['infant-pink','Малыш в розовом'],
+ ['infant-blue','Малыш в голубом'],['infant','Малыш в белом'],
+ ['infant-yellow','Младенец в жёлтом конверте']
 ];
-function magick(args){const r=spawnSync('magick',args,{encoding:'utf8'});if(r.error)throw r.error;if(r.status!==0)throw Error(r.stderr);return r.stdout.trim();}
-export function prepare(source){
- if(!source)throw Error('Provide a transparent 3 × 1 sprite sheet.');
- source=path.resolve(source);
- const [width,height]=magick(['identify','-format','%w %h',source]).split(' ').map(Number);
- if(width<1200||width!==height*3)throw Error('Expected a 3 × 1 sheet at least 1200 px wide.');
- const temp=mkdtempSync(path.join(os.tmpdir(),'children-assets-'));
- try{
-  const outputs=items.map(([slug,name,maxWidth,maxHeight],index)=>{
-   const col=index,row=0;
-   const left=Math.floor(col*width/3),top=Math.floor(row*height);
-   const right=Math.floor((col+1)*width/3),bottom=Math.floor((row+1)*height);
-   const crop=`${right-left}x${bottom-top}+${left}+${top}`;
-   const trim=magick([source,'-crop',crop,'+repage','-alpha','extract','-threshold','15%','-format','%@','info:']);
-   const base=[source,'-crop',crop,'+repage','-crop',trim,'+repage','-filter','Lanczos','-resize',`${maxWidth}x${maxHeight}`];
-   const [w,h]=magick([...base,'-format','%w %h','info:']).split(' ').map(Number);
-   if(w<20||h<20)throw Error('Empty sprite: '+slug);
-   const x=Math.round(300-w/2),y=695-h,out=path.join(temp,slug+'.webp');
-   magick([...base,'-background','none','-gravity','northwest','-splice',`${x}x${y}`,'-extent','600x720','-strip','-define','webp:lossless=true',out]);
-   const raster=readFileSync(out),version=createHash('sha256').update(raster).digest('hex').slice(0,12);
-   const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="600" height="720" viewBox="0 0 600 720" data-render-style="glossy-plastic" data-asset-version="${version}" data-preview-box="${x-6} ${y-6} ${w+12} ${h+12}"><title>${escapeHtml(name)}</title><image width="600" height="720" href="data:image/webp;base64,${raster.toString('base64')}"/></svg>\n`;
-   return {filename:`catalog-${slug}__300__${name}.svg`,svg};
-  });
-  const folder=path.join(root,'children');mkdirSync(folder,{recursive:true});
-  for(const {filename,svg} of outputs)writeFileSync(path.join(folder,filename),svg);
-  console.log(`Prepared ${outputs.length} children options at 300 ₽ each.`);
- }finally{rmSync(temp,{recursive:true,force:true});}
-}
-if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url))prepare(process.argv[2]);
+const strollerPose='translate(168 432) scale(.22)';
+const seatDir=path.join(root,'assets/children');
+mkdirSync(seatDir,{recursive:true});
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH});
+try{
+ const page=await browser.newPage();
+ for(const [slug,name] of products){
+  const stroller=slug.startsWith('stroller-'),yellow=slug==='infant-yellow';
+  const [w,h]=stroller?[1200,1280]:yellow?[1098,1432]:[1171,1343];
+  const png=readFileSync(path.join(source,slug+'.png')).toString('base64');
+  const data=await page.evaluate(async({w,h,png})=>{
+   const img=new Image();img.src='data:image/png;base64,'+png;await img.decode();
+   if(img.width!==w||img.height!==h)throw Error('Unexpected source size for this pose');
+   const canvas=document.createElement('canvas');canvas.width=Math.round(w*.6);canvas.height=Math.round(h*.6);
+   const ctx=canvas.getContext('2d');ctx.imageSmoothingQuality='high';ctx.drawImage(img,0,0,canvas.width,canvas.height);
+   return canvas.toDataURL('image/webp',.98);
+  },{w,h,png});
+  const image=`<image id="baby" width="${w}" height="${h}" href="${data}"/>`;
+  const pose=stroller?strollerPose:yellow?'translate(219 498) scale(.15)':'translate(204 494) scale(.16)';
+  const box=stroller?'180 440 240 262':'225 500 150 202';
+  // Clip the transparent outer padding of the source PNG to the slot in the catalog.
+  const [x,y,width,height]=box.split(' ').map(Number);
+  const frame=`<clipPath id="frame"><rect x="${x+1}" y="${y+1}" width="${width-2}" height="${height-2}"/></clipPath>`;
+  const svg=content=>{
+   const hash=createHash('sha256').update(content).digest('hex').slice(0,12);
+   return `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="720" viewBox="0 0 600 720" data-render-style="glossy-plastic" data-asset-version="${hash}" data-preview-box="${box}"><title>${name}</title>${content}</svg>\n`;
+  };
+  const price=stroller||yellow?100:250;
+  writeFileSync(path.join(root,'children',`catalog-${slug}__${price}__${name}.svg`),svg(`${frame}<g clip-path="url(#frame)"><g transform="${pose}">${image}</g></g>`));
+  if(stroller||yellow)continue;
+  // In the shared 1200 × 1280 stroller coordinates, hide the feet behind the front and side rails.
+  const seat=`<g transform="${strollerPose}">
+   <clipPath id="seat"><path d="M200 200H850V500L740 641L528 779 200 690Z"/></clipPath>
+   <g clip-path="url(#seat)"><g transform="matrix(.58 .068 -.166 .555 311 146)">${image}
+    <clipPath id="legs"><path d="M300 893L648 962V1200H300Z"/></clipPath>
+    <g clip-path="url(#legs)"><use href="#baby" x="-16" y="-97"/></g></g></g></g>`;
+  writeFileSync(path.join(seatDir,slug+'.svg'),svg(seat));
+ }
+}finally{await browser.close()}

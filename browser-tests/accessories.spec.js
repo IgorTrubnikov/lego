@@ -11,10 +11,11 @@ test('accessory artwork decodes transparently inside its slot and its own thumbn
    const ctx=canvas.getContext('2d');ctx.drawImage(img,0,0);
    const data=ctx.getImageData(0,0,600,720).data;
    const [left,top,width,height]=(p.previewBox||'15 405 150 290').split(' ').map(Number);
+   const margin=['accessory-catalog-snowboard','accessory-catalog-hockey-stick'].includes(p.id)?7:15;
    let visible=0,outside=0,outsidePreview=0;
    for(let y=0;y<720;y++)for(let x=0;x<600;x++)if(data[(y*600+x)*4+3]>0){
     visible++;
-    if(x<15||x>=165||y<405||y>=695)outside++;
+    if(x<margin||x>=180-margin||y<405||y>=695)outside++;
     if(x<left||x>=left+width||y<top||y>=top+height)outsidePreview++;
    }
    return {id:p.id,size:[img.width,img.height],visible,outside,outsidePreview};

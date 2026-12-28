@@ -102,8 +102,16 @@ export async function collectParts(root) {
         const dimensions=imageSize(back,'.svg');
         if(back.length>2*1024*1024||dimensions.width!==size.width||dimensions.height!==size.height)throw new Error(`${folder}/${filename}: неверный размер заднего слоя причёски`);
       }
+      let seatedImage;
+      if(category==='children'&&/^catalog-infant(?:-brown|-pink|-blue)?$/.test(slug)){
+        const seat='assets/children/'+slug.slice('catalog-'.length)+'.svg';
+        const overlay=await readFile(path.join(root,seat));
+        const dims=imageSize(overlay,'.svg');
+        if(dims.width!==size.width||dims.height!==size.height)throw Error('Invalid seat layer: '+seat);
+        seatedImage='./'+seat+'?v='+createHash('sha256').update(overlay).digest('hex').slice(0,12);
+      }
       ids.add(id);count++;
-      categoryParts.push({id,category,name,price,...(fixedHair?{fixedHair}:{}),...(heightOffset!==undefined?{heightOffset}:{}),...(legsTop!==undefined?{legsTop}:{}),...(catalogOrder!==undefined?{catalogOrder}:{}),image:`./${folder}/${encodeURIComponent(filename)}`+versionQuery,...(previewBox?{previewBox}:{}),...(backImage?{backImage:backImage+versionQuery}:{}),...(includedLabel?{includedLabel}:{}),...(skirtMode?{skirtMode}:{})});
+      categoryParts.push({id,category,name,price,...(seatedImage?{seatedImage}:{}),...(fixedHair?{fixedHair}:{}),...(heightOffset!==undefined?{heightOffset}:{}),...(legsTop!==undefined?{legsTop}:{}),...(catalogOrder!==undefined?{catalogOrder}:{}),image:`./${folder}/${encodeURIComponent(filename)}`+versionQuery,...(previewBox?{previewBox}:{}),...(backImage?{backImage:backImage+versionQuery}:{}),...(includedLabel?{includedLabel}:{}),...(skirtMode?{skirtMode}:{})});
     }
     if(['hair','animal','torso','accessory'].includes(category))categoryParts.sort((a,b)=>(a.catalogOrder??Number.MAX_SAFE_INTEGER)-(b.catalogOrder??Number.MAX_SAFE_INTEGER));
     parts.push(...categoryParts);

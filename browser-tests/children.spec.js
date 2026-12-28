@@ -21,13 +21,17 @@ test('children options have separate infant and stroller prices, preserve every 
  const original=await exportPixels(page),base=await amount(page);expect(original.size).toEqual([1200,1440]);
  await page.locator('[data-category="children"]').click();
  for(const child of children){
-  expect(child.price).toBe(child.id.startsWith('children-catalog-infant')?250:300);await page.locator(`[data-part="${child.id}"]`).click();
+  await page.locator('[data-part="children-none"]').click();
+  expect(child.price).toBe(child.id.startsWith('children-catalog-stroller')||child.id.endsWith('-yellow')?100:250);await page.locator(`[data-part="${child.id}"]`).click();
   await expect(page.locator('#figure [data-layer="children"]')).toHaveAttribute('href',child.image);expect(await amount(page)).toBe(base+child.price);
  }
+ await page.locator('[data-part="children-catalog-infant-blue"]').click();
+ expect(await amount(page)).toBe(base+300);
  const solo=await exportPixels(page);expect(solo.size).toEqual([1200,2040]);expect(solo.upper).toBe(original.upper);
  await page.locator('[data-category="transport"]').click();await page.locator('[data-part="transport-catalog-01"]').click();expect(await amount(page)).toBe(base+450);
  const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('teuilor-selection-v1')));await page.reload();
- for(const category of ['suit','accessory','animal','transport','children'])await expect(page.locator(`#figure [data-layer="${category}"]`)).toHaveCount(1);
+ for(const category of ['suit','accessory','animal','transport'])await expect(page.locator(`#figure [data-layer="${category}"]`)).toHaveCount(1);
+ await expect(page.locator('#figure [data-layer="children"]')).toHaveCount(2);
  await expect(page.locator('#order-addon')).toBeVisible();
  const together=await exportPixels(page);expect(together.size).toEqual([1200,2040]);expect(together.upper).toBe(original.upper);expect(together.left).toBeGreaterThan(10000);expect(together.right).toBeGreaterThan(10000);
  await page.locator('[data-category="children"]').click();await page.locator('[data-part="children-none"]').click();expect(await amount(page)).toBe(base+150);
@@ -47,4 +51,40 @@ test('all children artwork decodes with transparent margins and fits its own car
   for(let y=0;y<720;y++)for(let x=0;x<600;x++)if(pixels[(y*600+x)*4+3]){visible++;if(x<left||x>=left+w||y<top||y>=top+h||x<180||x>=420||y<425||y>=702)outside++;}
   return {id:p.id,size:[img.width,img.height],visible,outside};
  })));expect(checks).toHaveLength(9);for(const check of checks){expect(check.size).toEqual([600,720]);expect(check.visible,check.id).toBeGreaterThan(5000);expect(check.outside,check.id).toBe(0);}
+});
+test('all stroller and baby combinations seat the selected baby, with independent swaddle and cart pricing',async({page})=>{
+ test.setTimeout(90000);
+ await page.goto('/');
+ const kids=await page.evaluate(async()=>(await import('./catalog.js')).default.filter(p=>p.category==='children'));
+ const prams=kids.filter(p=>p.id.includes('stroller')),babies=kids.filter(p=>p.seatedImage);
+ expect(prams).toHaveLength(4);expect(babies).toHaveLength(4);
+ const pick=id=>page.locator('[data-part="'+id+'"]').click();
+ const layers=page.locator('#figure [data-layer="children"]');
+ await page.locator('#tab-children').click();
+ let selected;
+ for(const pram of prams){
+  await pick(pram.id);
+  for(const baby of babies){
+   if(selected!==baby)await pick(baby.id);
+   selected=baby;
+   await expect(layers).toHaveCount(2);
+   await expect(layers.first()).toHaveAttribute('href',pram.image);
+   await expect(layers.last()).toHaveAttribute('href',baby.seatedImage);
+   expect(await amount(page)).toBe(850);
+  }
+ }
+ const yellow='children-catalog-infant-yellow';
+ await pick(yellow);
+ await expect(layers).toHaveCount(3);expect(await amount(page)).toBe(950);
+ await page.locator('#add-cart').click();await expect(page.locator('.cart-item')).toHaveCount(1);
+ await page.reload();await expect(page.locator('#cart-total')).toHaveText(/950/);
+ await page.locator('[data-cart-edit]').click();await expect(layers).toHaveCount(3);
+ await page.locator('#tab-children').click();
+ await expect(page.locator('#catalog [aria-pressed="true"]')).toHaveCount(3);
+ await pick(prams.at(-1).id);expect(await amount(page)).toBe(900);
+ await expect(layers.first()).toHaveAttribute('href',selected.image);
+ await pick(yellow);expect(await amount(page)).toBe(800);
+ await pick(prams[0].id);expect(await amount(page)).toBe(850);
+ await pick(selected.id);expect(await amount(page)).toBe(650);
+ await page.locator('#add-cart').click();await expect(page.locator('#cart-total')).toHaveText(/650/);
 });

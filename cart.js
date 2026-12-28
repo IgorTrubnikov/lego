@@ -1,4 +1,4 @@
-import {selectedCategoryParts,partNote,selectionCategories,includedInFigure,figurePrice} from './parts.js';
+import {childLabels,childKind,selectedCategoryParts,partNote,selectionCategories,includedInFigure,figurePrice} from './parts.js';
 // Keep the storage key so existing orders can migrate without losing their previews.
 export const cartStorageKey='teuilor-cart-v1';
 export const packagingOptions=[
@@ -55,7 +55,7 @@ export function restoreCart(value){
  return {...empty,groups,needsReview,id:typeof value.id==='string'&&/^[A-Z0-9-]{1,40}$/.test(value.id)?value.id:empty.id,createdAt:Number.isFinite(value.createdAt)?value.createdAt:empty.createdAt,items:unique};
 }
 export function snapshotDetails(selection,parts){
- return selectionCategories(selection,parts).flatMap(category=>selectedCategoryParts(selection,parts,category.id).map(part=>({id:part.id,category:part.category,label:category.singular,name:part.name,price:part.price,...(partNote(part)?{note:partNote(part)}:{}),...(part.includedLabel?{includedLabel:part.includedLabel}:{})})));
+ return selectionCategories(selection,parts).flatMap(category=>selectedCategoryParts(selection,parts,category.id).map(part=>({id:part.id,category:part.category,label:category.id==='children'?childLabels[childKind(part)]:category.singular,name:part.name,price:part.price,...(partNote(part)?{note:partNote(part)}:{}),...(part.includedLabel?{includedLabel:part.includedLabel}:{})})));
 }
 export const detailIsExtra=part=>!includedInFigure.has(part.category)&&part.category!=='suit';
 export const extrasPrice=item=>item.details.filter(detailIsExtra).reduce((sum,p)=>sum+p.price,0);
@@ -89,5 +89,18 @@ export function assignGroup(cart,itemId,groupId){
 // Saved previews remain intact; current prices and availability come from the catalog.
 export function refreshCart(cart,parts){
  const catalog=new Map(parts.filter(p=>p.image).map(p=>[p.id,p]));
- return {...cart,items:cart.items.map(item=>({...item,unavailable:item.details.some(p=>catalog.get(p.id)?.category!==p.category),details:item.details.map(p=>{const current=catalog.get(p.id);return current?.category===p.category?{...p,price:current.price,...(['hair','altar','additional'].includes(p.category)?{name:current.name}:{}),...(partNote(current)?{note:partNote(current)}:{})}:p;})}))};
+ return {...cart,items:cart.items.map(item=>{
+  // Older 300 ₽ strollers included a baby in their saved preview. Require a new choice
+  // instead of silently charging for an empty stroller while exporting that preview.
+  if(!Array.isArray(item.selection.childrenItems)&&item.details.some(p=>p.category==='children'&&childKind(p)==='stroller'&&p.price===300)){
+   return {...item,unavailable:true,legacyStroller:true};
+  }
+  const kids=selectedCategoryParts(item.selection,parts,'children');
+  const details=item.details.map(p=>{
+   const current=p.category==='children'?kids.find(k=>k.id===p.id):catalog.get(p.id);
+   if(current?.category!==p.category)return p;
+   return {...p,price:current.price,...(['hair','altar','additional','children'].includes(p.category)?{name:current.name}:{}),...(partNote(current)?{note:partNote(current)}:{})};
+  });
+  return {...item,unavailable:details.some(p=>catalog.get(p.id)?.category!==p.category),details};
+ })};
 }

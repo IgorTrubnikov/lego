@@ -134,3 +134,14 @@ test('keyholder includes two figures, charges extras and restores the two-place 
  const restored=restoreCart({...cart,items:[...cart.items,item('c',[],'holder')]});assert.equal(restored.items[2].groupId,'none');
  assert.equal(cartTotals(restored).total,3250);assert.equal(restored.groups[0].type,'keyholder');
 });
+
+test('replaced stroller bundles require review while a new stroller costs 100',()=>{
+ const id='children-catalog-stroller-black',parts=[{...detail(id,'children',100),image:'black.svg'}];
+ const old={...item('old',[detail(id,'children',300)]),selection:{...initialSelection,children:id}};
+ const current={...item('new',[detail(id,'children',100)]),selection:{...initialSelection,children:id,childrenItems:[id]}};
+ const cart=refreshCart({...newCart(),items:[old,current]},parts);
+ assert.equal(cart.items[0].legacyStroller,true);
+ assert.equal(cartTotals(cart).ready,false);
+ assert.equal(cart.items[1].unavailable,false);
+ assert.equal(cart.items[1].details[0].price,100);
+});
