@@ -3,14 +3,16 @@ import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
 import {mkdtemp,mkdir,writeFile,readFile,rm,rename} from 'node:fs/promises';
 import os from 'node:os';
+import {fileURLToPath} from 'node:url';
+const projectRoot=fileURLToPath(new URL('../',import.meta.url));
 import path from 'node:path';
 import {collectParts,folders,imageSize,accessoryGroups,hairDisplayNumbers} from '../scripts/build.mjs';
 import {replacePreparedHair} from '../scripts/prepare-renewed-hair.mjs';
 const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 720"><rect x="224" y="190" width="152" height="130"/></svg>';
 test('inserted hairstyle 22 shifts later display numbers without changing legacy IDs or URLs',async()=>{
- const hair=(await collectParts(new URL('../',import.meta.url).pathname)).filter(p=>p.category==='hair');
+ const hair=(await collectParts(projectRoot)).filter(p=>p.category==='hair');
  const numbers=hair.map(p=>Number(p.name.split(' · ')[0])).sort((a,b)=>a-b);
- assert.deepEqual(numbers,Array.from({length:72},(_,i)=>i+1));
+ assert.deepEqual(numbers,Array.from({length:105},(_,i)=>i+1));
  const index=hair.findIndex(p=>p.id==='hair-quiff-gold-22');
  assert.equal(hair[index].name,'22 · Золотистая с объёмным зачёсом');
  assert.equal(hair[index-1].id,'hair-renewed-30');assert.equal(hair[index+1].id,'hair-renewed-42');
@@ -150,7 +152,7 @@ test('hair display order is independent of permanent numbers and rejects invalid
 
 test('all six current altars embed the exact uploaded PNGs in the requested order',async()=>{
  const manifest=JSON.parse(await readFile(new URL('../scripts/wedding-photo-manifest.json',import.meta.url),'utf8'));
- const parts=await collectParts(new URL('../',import.meta.url).pathname),altars=parts.filter(p=>p.category==='altar');
+ const parts=await collectParts(projectRoot),altars=parts.filter(p=>p.category==='altar');
  assert.deepEqual(altars.map(p=>p.name),['Алтарь 1','Алтарь 2','Алтарь 3','Балкон','Беседка','Качели']);
  assert.ok(altars.every(p=>p.price===400&&/^altar-photo-0[1-6]$/.test(p.id)));
  for(const entry of manifest){
@@ -172,8 +174,8 @@ test('animal ordering uses explicit catalog order while preserving permanent IDs
 
 test('seven additional original hairpieces retain numbers, zero prices and requested neighbors',async()=>{
  const manifest=JSON.parse(await readFile(new URL('../scripts/additional-hair-manifest.json',import.meta.url),'utf8'));
- const hair=(await collectParts(new URL('../',import.meta.url).pathname)).filter(p=>p.category==='hair');
- assert.equal(hair.length,72);
+ const hair=(await collectParts(projectRoot)).filter(p=>p.category==='hair');
+ assert.equal(hair.length,105);
  assert.deepEqual(manifest.map(p=>p.displayNumber),[56,57,58,59,60,61,62]);
  const index=id=>hair.findIndex(p=>p.id===id);
  assert.equal(index('hair-glossy-02'),index('hair-renewed-53')+1);
@@ -209,14 +211,14 @@ test('reimporting the original hair collection preserves later styles, caps and 
 
 
 test('headwear is numbered 64–70 and included in the figure price',async()=>{
- const hair=(await collectParts(new URL('../',import.meta.url).pathname)).filter(p=>p.id.startsWith('hair-headwear-'));
+ const hair=(await collectParts(projectRoot)).filter(p=>p.id.startsWith('hair-headwear-'));
  assert.equal(hair.length,7);
  assert.deepEqual(hair.map(p=>Number(p.name.split(' · ')[0])),[64,65,66,67,68,69,70]);
  assert.ok(hair.every(p=>p.price===0&&p.previewBox));
 });
 
 test('sixteen additional suits preserve the original collection and stable numbering',async()=>{
- const suits=(await collectParts(new URL('../',import.meta.url).pathname)).filter(p=>p.category==='suit');
+ const suits=(await collectParts(projectRoot)).filter(p=>p.category==='suit');
  assert.equal(suits.length,64);
  assert.ok(!suits.some(p=>p.id==='suit-catalog-41'));
  assert.equal(suits.filter(p=>p.id.startsWith('suit-catalog-')).length,48);
@@ -226,8 +228,8 @@ test('sixteen additional suits preserve the original collection and stable numbe
 });
 
 test('seven retained additional faces preserve previous heads and source order without extra charge',async()=>{
- const faces=(await collectParts(new URL('../',import.meta.url).pathname)).filter(p=>p.category==='face');
- assert.equal(faces.length,73);assert.equal(faces.filter(p=>p.id.startsWith('face-catalog-')).length,66);
+ const faces=(await collectParts(projectRoot)).filter(p=>p.category==='face');
+ assert.equal(faces.length,75);assert.equal(faces.filter(p=>p.id.startsWith('face-catalog-')).length,66);
  const added=faces.filter(p=>p.id.startsWith('face-additional-'));
  assert.deepEqual(added.map(p=>Number(p.name.split(' · ')[0])),[67,68,71,72,73,74,75]);
  assert.ok(added.every(p=>p.price===0&&p.previewBox==='218 167 164 159'));
@@ -235,7 +237,7 @@ test('seven retained additional faces preserve previous heads and source order w
 
 test('torso catalog removes retired IDs and groups solid colors before prints and medical clothing',async()=>{
  const config=JSON.parse(await readFile(new URL('../scripts/plain-torsos/order.json',import.meta.url),'utf8'));
- const tops=(await collectParts(new URL('../',import.meta.url).pathname)).filter(p=>p.category==='torso');
+ const tops=(await collectParts(projectRoot)).filter(p=>p.category==='torso');
  assert.equal(tops.length,36);
  const numbers=tops.map(p=>Number(p.name.split(' · ')[0]));
  assert.deepEqual(numbers.filter(n=>![50,51].includes(n)),config.groups.flatMap(g=>g.numbers));
@@ -271,7 +273,7 @@ test('short height metadata only belongs to legs and the new parts retain their 
   await writeFile(path.join(root,'clothes/test__250__Деталь.svg'),svg.replace('<svg ','<svg data-height-offset="48" '));
   await assert.rejects(collectParts(root),/поправка роста/);
  });
- const catalog=await collectParts(new URL('../',import.meta.url).pathname);
+ const catalog=await collectParts(projectRoot);
  const shorts=catalog.filter(p=>p.category==='legs'&&p.heightOffset);
  assert.equal(shorts.length,6);assert.deepEqual(shorts.map(p=>Number(p.name.split(' · ')[0])),[29,30,31,32,33,34]);
  assert.ok(shorts.every(p=>p.heightOffset===48&&p.price===0&&p.name.includes('Короткие')));
@@ -296,8 +298,8 @@ test('original uploaded torso sheets and reviewed masks are preserved with nativ
 });
 
 test('accessories keep related items adjacent without changing prices or IDs',async()=>{
- const accessories=(await collectParts(new URL('../',import.meta.url).pathname)).filter(p=>p.category==='accessory');
- assert.equal(accessories.length,71);
+ const accessories=(await collectParts(projectRoot)).filter(p=>p.category==='accessory');
+ assert.equal(accessories.length,87);
  const ids=accessories.map(p=>p.id),position=slug=>ids.indexOf('accessory-catalog-'+slug);
  for(const group of accessoryGroups){
   const positions=group.slugs.map(position);assert.ok(positions.every(i=>i>=0),group.name);

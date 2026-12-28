@@ -57,12 +57,14 @@ test('all hairstyles cover the head stud while keeping facial features visible',
    const image=new Image();image.src=part.image;await image.decode();
    const canvas=document.createElement('canvas');canvas.width=600;canvas.height=720;
    const ctx=canvas.getContext('2d');ctx.drawImage(image,0,0,600,720);
-   return {name:part.name,features:features.map(([x,y])=>ctx.getImageData(x,y,1,1).data[3]),stud:ctx.getImageData(300,182,1,1).data[3]};
+   const mask=/^hair-winter-gear-[5-9]$/.test(part.id);
+   const visible=mask?[[274,245],[326,245],[274,250],[326,250]]:features;
+   return {name:part.name,mask,features:visible.map(([x,y])=>ctx.getImageData(x,y,1,1).data[3]),stud:ctx.getImageData(300,182,1,1).data[3]};
   }));
  });
  expect(results.length).toBeGreaterThan(0);
  for(const result of results){
-  expect(result.features,`${result.name}: eyebrows, eyes and mouth unobstructed`).toEqual([0,0,0,0,0,0,0]);
+  expect(result.features,`${result.name}: exposed features unobstructed`).toEqual(Array(result.mask?4:7).fill(0));
   // Generated cutouts may encode a near-opaque matte (254 rather than 255).
   expect(result.stud,`${result.name}: covers the head stud`).toBeGreaterThanOrEqual(245);
  }

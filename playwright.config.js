@@ -5,7 +5,8 @@ export default defineConfig({
   workers: 2,
   use: {
     baseURL: 'http://127.0.0.1:3100',
-    launchOptions: process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {},
+    // Match the software rasterization used for the reference face cutouts.
+    launchOptions: { args:['--disable-gpu'], ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}) },
   },
   projects: [
     { name:'desktop', use:{ viewport:{width:1280,height:1000} } },

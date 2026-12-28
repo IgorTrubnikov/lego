@@ -14,14 +14,14 @@ async function exportPixels(page){
 test('children options have separate infant and stroller prices, preserve every other addition and export together with transport',async({page})=>{
  test.setTimeout(60_000);const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto('/');
  const catalog=await page.evaluate(async()=>(await import('./catalog.js')).default),children=catalog.filter(p=>p.category==='children');
- expect(children).toHaveLength(3);
+ expect(children).toHaveLength(9);
  for(const [category,id] of [['suit','suit-catalog-37'],['accessory','accessory-catalog-gamepad'],['animal','animal-cat-kitten-ginger'],['altar','altar-photo-01']]){
   await page.locator(`[data-category="${category}"]`).click();await page.locator(`[data-part="${id}"]`).click();
  }
  const original=await exportPixels(page),base=await amount(page);expect(original.size).toEqual([1200,1440]);
  await page.locator('[data-category="children"]').click();
  for(const child of children){
-  expect(child.price).toBe(child.id==='children-catalog-infant'?250:300);await page.locator(`[data-part="${child.id}"]`).click();
+  expect(child.price).toBe(child.id.startsWith('children-catalog-infant')?250:300);await page.locator(`[data-part="${child.id}"]`).click();
   await expect(page.locator('#figure [data-layer="children"]')).toHaveAttribute('href',child.image);expect(await amount(page)).toBe(base+child.price);
  }
  const solo=await exportPixels(page);expect(solo.size).toEqual([1200,2040]);expect(solo.upper).toBe(original.upper);
@@ -46,5 +46,5 @@ test('all children artwork decodes with transparent margins and fits its own car
   const pixels=ctx.getImageData(0,0,600,720).data,[left,top,w,h]=p.previewBox.split(' ').map(Number);let visible=0,outside=0;
   for(let y=0;y<720;y++)for(let x=0;x<600;x++)if(pixels[(y*600+x)*4+3]){visible++;if(x<left||x>=left+w||y<top||y>=top+h||x<180||x>=420||y<425||y>=702)outside++;}
   return {id:p.id,size:[img.width,img.height],visible,outside};
- })));expect(checks).toHaveLength(3);for(const check of checks){expect(check.size).toEqual([600,720]);expect(check.visible,check.id).toBeGreaterThan(5000);expect(check.outside,check.id).toBe(0);}
+ })));expect(checks).toHaveLength(9);for(const check of checks){expect(check.size).toEqual([600,720]);expect(check.visible,check.id).toBeGreaterThan(5000);expect(check.outside,check.id).toBe(0);}
 });

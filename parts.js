@@ -29,12 +29,18 @@ export function withOptionalChoices(parts) {
 export const money = value => new Intl.NumberFormat('ru-RU').format(value) + ' ₽';
 export function selectedSuit(selection,parts){return parts.find(p=>p.category==='suit'&&p.id===selection.suit&&p.image);}
 export function selectedSkirt(selection,parts){return selectedSuit(selection,parts)?undefined:parts.find(p=>p.category==='skirt'&&p.id===selection.skirt&&p.image);}
+// Keep the prior hairstyle in the draft so it returns with a regular face.
+export function hasFixedHair(selection,parts){
+ return parts.some(p=>p.category==='face'&&p.id===selection.face&&p.fixedHair);
+}
 export function selectionCategories(selection,parts){
+ const fixedHair=hasFixedHair(selection,parts);
  const suit=selectedSuit(selection,parts);
  const longSkirt=selectedSkirt(selection,parts)?.skirtMode==='replace-legs';
- return categories.filter(c=>suit?!['torso','legs','skirt'].includes(c.id):c.id!=='suit'&&(!longSkirt||c.id!=='legs'));
+ return categories.filter(c=>!(fixedHair&&c.id==='hair')&&(suit?!['torso','legs','skirt'].includes(c.id):c.id!=='suit'&&(!longSkirt||c.id!=='legs')));
 }
 export function choosePart(selection,category,id,parts=[]){
+ if(category==='hair'&&hasFixedHair(selection,parts))return selection;
  const next={...selection,[category]:id};
  if(category==='additional'){
   const ids=selectedCategoryParts(selection,parts,category).map(p=>p.id);
@@ -61,7 +67,8 @@ export function selectedFigureParts(selection,parts){
   const suit=selectedSuit(selection,parts);
   const longSkirt=selectedSkirt(selection,parts)?.skirtMode==='replace-legs';
   const visible=suit?figureCategories.filter(c=>!['legs','skirt'].includes(c)).map(c=>c==='torso'?'suit':c):figureCategories.filter(c=>!longSkirt||c!=='legs');
-  const front=visible.map(category=>parts.find(p=>p.id===selection[category]&&p.category===category)).filter(p=>p?.image);
+  const fixedHair=hasFixedHair(selection,parts);
+  const front=visible.filter(c=>c!=='hair'||!fixedHair).map(category=>parts.find(p=>p.id===selection[category]&&p.category===category)).filter(p=>p?.image);
   const hair=front.find(p=>p.category==='hair');
   if(hair?.backImage)front.splice(front[0]?.category==='transport'?1:0,0,{...hair,category:'hair-back',image:hair.backImage});
   return front;

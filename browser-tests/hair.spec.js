@@ -8,7 +8,7 @@ test('new glasses face and hairstyle 22 persist in the cart and order with shift
  await page.goto('/');
  const catalog=await page.evaluate(async()=>(await import('./catalog.js')).default);
  const hairs=catalog.filter(p=>p.category==='hair');
- expect(hairs.map(p=>Number(p.name.split(' · ')[0])).sort((a,b)=>a-b)).toEqual(Array.from({length:72},(_,i)=>i+1));
+ expect(hairs.map(p=>Number(p.name.split(' · ')[0])).sort((a,b)=>a-b)).toEqual(Array.from({length:105},(_,i)=>i+1));
  const hair=catalog.find(p=>p.id==='hair-quiff-gold-22'),face=catalog.find(p=>p.id==='face-additional-75');
  expect(hair.price).toBe(0);expect(face.price).toBe(0);
  expect(catalog.find(p=>p.id==='hair-renewed-42').name).toMatch(/^23 · /);
@@ -80,13 +80,15 @@ test('all renewed hairstyles keep facial features clear, cover the stud and reta
  const failures=await page.evaluate(async()=>{
   const catalog=(await import('./catalog.js')).default,failures=[];
   const hairs=catalog.filter(p=>p.category==='hair');
-  if(hairs.length!==72||!hairs.some(p=>p.id==='hair-curly-brown-70')||hairs.filter(p=>p.id.startsWith('hair-renewed-')).length!==53||hairs.filter(p=>p.id.startsWith('hair-glossy-')).length!==7||hairs.filter(p=>p.id.startsWith('hair-headwear-')).length!==7||hairs.filter(p=>/hair-catalog-cap-(black|white)$/.test(p.id)).length!==2)failures.push('obsolete or missing hairstyles');
+  if(hairs.length!==105||!hairs.some(p=>p.id==='hair-curly-brown-70')||hairs.filter(p=>p.id.startsWith('hair-renewed-')).length!==53||hairs.filter(p=>p.id.startsWith('hair-glossy-')).length!==7||hairs.filter(p=>p.id.startsWith('hair-headwear-')).length!==7||hairs.filter(p=>/hair-catalog-cap-(black|white)$/.test(p.id)).length!==2)failures.push('obsolete or missing hairstyles');
   for(const hair of hairs){
    const image=new Image();image.src=hair.image;await image.decode();
    const canvas=document.createElement('canvas');canvas.width=600;canvas.height=720;
    const ctx=canvas.getContext('2d');ctx.drawImage(image,0,0);
    const pixels=ctx.getImageData(0,0,600,720).data;
-   for(const [x,y] of [[274,232],[326,232],[274,250],[326,250],[300,277],[274,293],[326,293]])
+   const isMask=/^hair-winter-gear-[5-9]$/.test(hair.id);
+   const features=isMask?[[274,245],[326,245]]:[[274,232],[326,232],[274,250],[326,250],[300,277],[274,293],[326,293]];
+   for(const [x,y] of features)
     if(pixels[(y*600+x)*4+3]!==0)failures.push(hair.id+': obscured facial feature');
    if(pixels[(182*600+300)*4+3]<245)failures.push(hair.id+': exposed stud');
    const [x,y,w,h]=hair.previewBox.split(' ').map(Number);let outside=0,count=0,left=600,right=0,top=720;
@@ -193,7 +195,7 @@ test('hairline joins every head without a transparent forehead gap',async({page}
  const failures=await page.evaluate(async()=>{
   const catalog=(await import('./catalog.js')).default,failures=[];
   const load=async p=>{const i=new Image();i.src=p.image;await i.decode();return {...p,img:i};};
-  const faces=await Promise.all(catalog.filter(p=>p.category==='face').map(load));
+  const faces=await Promise.all(catalog.filter(p=>p.category==='face'&&!p.fixedHair).map(load));
   const hairs=await Promise.all(catalog.filter(p=>p.category==='hair').map(load));
   const c=document.createElement('canvas');c.width=600;c.height=720;const ctx=c.getContext('2d',{willReadFrequently:true});
   for(const hair of hairs)for(const face of faces){

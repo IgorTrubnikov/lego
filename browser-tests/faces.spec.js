@@ -2,17 +2,17 @@ import {readFile} from 'node:fs/promises';
 import {exportDraftPng} from './helpers/figure-export.js';
 import {test,expect} from '@playwright/test';
 
-test('all 73 heads load transparently, select, update price and survive reload',async({page})=>{
+test('all 75 heads load transparently, select, update price and survive reload',async({page})=>{
  test.setTimeout(90_000);const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto('/');await page.locator('[data-category="face"]').click();
  const catalog=await page.evaluate(async()=>(await import('./catalog.js')).default);
- const faces=catalog.filter(p=>p.category==='face');expect(faces).toHaveLength(73);
- expect(faces.every(p=>p.price===0&&/^face-(catalog|additional)-\d\d$/.test(p.id))).toBe(true);
+ const faces=catalog.filter(p=>p.category==='face');expect(faces).toHaveLength(75);
+ expect(faces.every(p=>p.price===0&&/^face-((catalog|additional)-\d\d|paired-(kisses|hearts))$/.test(p.id))).toBe(true);
  const artwork=await page.evaluate(async faces=>Promise.all(faces.map(async face=>{
   const img=new Image();img.src=face.image;await img.decode();
   const c=document.createElement('canvas');c.width=600;c.height=720;const ctx=c.getContext('2d');ctx.drawImage(img,0,0);
   const data=ctx.getImageData(0,0,600,720).data;let outside=0,visible=0;
-  for(let y=0;y<720;y++)for(let x=0;x<600;x++)if(data[(y*600+x)*4+3]){visible++;if(x<224||x>=376||y<173||y>=320)outside++;}
+  for(let y=0;y<720;y++)for(let x=0;x<600;x++)if(data[(y*600+x)*4+3]){visible++;if(face.fixedHair?(x<180||x>=420||y<100||y>=320):(x<224||x>=376||y<173||y>=320))outside++;}
   return {id:face.id,w:img.width,h:img.height,outside,visible,forehead:ctx.getImageData(300,215,1,1).data[3]};
  })),faces);
  for(const a of artwork){expect([a.w,a.h],a.id).toEqual([600,720]);expect(a.outside,a.id).toBe(0);expect(a.visible,a.id).toBeGreaterThan(14000);expect(a.forehead,a.id).toBeGreaterThanOrEqual(245);}
