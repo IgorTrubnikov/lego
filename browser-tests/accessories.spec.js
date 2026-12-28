@@ -1,6 +1,37 @@
 import {exportDraftPng} from './helpers/figure-export.js';
 import {test,expect} from '@playwright/test';
 
+test('four large accessories grow only beside the character and stay clear of the figure in PNG',async({page})=>{
+ await page.goto('/');
+ await page.locator('#tab-accessory').click();
+ for(const slug of ['hockey-stick','skateboard','snowboard','handcuffs']){
+  const id='accessory-catalog-'+slug;
+  const card=page.locator('[data-part="'+id+'"]');
+  await card.click();
+  await expect(card.locator('image')).not.toHaveAttribute('transform',/.+/);
+  await expect(page.locator('#figure [data-layer="accessory"]')).toHaveAttribute('transform',/scale\(1\.45\)/);
+  const result=await page.evaluate(async id=>{
+   const {default:parts}=await import('./catalog.js');
+   const {initialSelection,figureScene}=await import('./parts.js');
+   const {createFigurePng}=await import('./export-image.js');
+   const selection={...initialSelection,accessory:id};
+   const scene=figureScene(selection,parts);
+   const part=scene.layers.find(p=>p.id===id);
+   const [left,top,width,height]=part.previewBox.split(' ').map(Number);
+   const x=part.x+left*part.scale,y=part.y+top*part.scale;
+   const right=x+width*part.scale,bottom=y+height*part.scale;
+   const bitmap=await createImageBitmap(await createFigurePng(selection,parts));
+   const canvas=document.createElement('canvas');canvas.width=bitmap.width;canvas.height=bitmap.height;
+   const ctx=canvas.getContext('2d');ctx.drawImage(bitmap,0,0);bitmap.close();
+   const alpha=(x,y,w,h)=>ctx.getImageData(x,y,w,h).data.some((v,i)=>i%4===3&&v>32);
+   return {inside:x>0&&bottom<scene.height,visible:alpha(x*2,y*2,(right-x)*2,(bottom-y)*2),
+    gap:!alpha(Math.ceil(right*2),Math.floor(y*2),6,Math.ceil((bottom-y)*2)),
+    fits:document.documentElement.scrollWidth<=innerWidth};
+  },id);
+  expect(result,slug).toEqual({inside:true,visible:true,gap:true,fits:true});
+ }
+});
+
 test('accessory artwork decodes transparently inside its slot and its own thumbnail bounds',async({page})=>{
  await page.goto('/');
  const checks=await page.evaluate(async()=>{

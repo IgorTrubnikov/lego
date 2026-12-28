@@ -106,6 +106,7 @@ export function selectedFigureParts(selection,parts){
 }
 // Extra lower plane and room for full-size dogs; character coordinates stay unchanged.
 export const largeAnimalIds=new Set(['animal-3d-shepherd','animal-3d-labrador',...Array.from({length:12},(_,i)=>'animal-photo-dog-'+String(i+1).padStart(2,'0'))]);
+const enlargedAccessories=new Set(['hockey-stick','skateboard','snowboard','handcuffs'].map(slug=>'accessory-catalog-'+slug));
 export function figureScene(selection,parts){
  const chosen=selectedFigureParts(selection,parts);
  const hasChildren=chosen.some(p=>p.category==='children'),hasTransport=chosen.some(p=>p.category==='transport');
@@ -115,6 +116,17 @@ export function figureScene(selection,parts){
  const hasLargeAnimal=chosen.some(p=>p.category==='animal'&&largeAnimalIds.has(p.id));
  const legsTop=chosen.find(p=>p.category==='torso')?.legsTop;
  const heightOffset=chosen.find(p=>p.category==='legs')?.heightOffset||0;
+ // Enlarge only in the assembled scene. Keep the bottom on the same baseline
+ // and reserve space on the left for the wider artwork, including short figures.
+ const accessory=chosen.find(p=>enlargedAccessories.has(p.id));
+ const accessoryScale=1.45;
+ let leftSpace=0,accessoryX=0;
+ if(accessory){
+  const [left,,width]=accessory.previewBox.split(' ').map(Number);
+  const right=accessory.id==='accessory-catalog-handcuffs'&&!heightOffset?165:132;
+  leftSpace=Math.ceil(width*accessoryScale)+6-right;
+  accessoryX=6-left*accessoryScale;
+ }
  const layers=chosen.map(part=>{
   if(part.category==='legs'&&legsTop!==undefined)return {...part,x:0,y:heightOffset,scale:1,clipTop:legsTop};
   if(part.category==='animal'&&largeAnimalIds.has(part.id))return {...part,x:450-415*(14/9),y:695-695*(14/9),scale:14/9};
@@ -130,13 +142,22 @@ export function figureScene(selection,parts){
   }
   return {...part,x:0,y:part.category==='transport'?300:['legs','skirt','torso','face','hair','hair-back'].includes(part.category)?heightOffset:0,scale:1};
  });
- return {width:hasLargeAnimal?760:600,height:hasChildren||hasTransport?1020:720,layers};
+ if(accessory){
+  for(const layer of layers){
+   if(layer.id===accessory.id){
+    layer.x=accessoryX;
+    layer.y=683*(1-accessoryScale);
+    layer.scale=accessoryScale;
+   }else layer.x+=leftSpace;
+  }
+ }
+ return {width:(hasLargeAnimal?760:600)+leftSpace,height:hasChildren||hasTransport?1020:720,layers};
 }
 export function renderFigure(selection, parts, crop) {
   const views={hair:'155 65 290 255',face:'190 170 220 160',torso:'125 280 350 270',legs:'200 445 200 250',skirt:'165 485 270 220',suit:'133 311 334 391',accessory:'15 405 150 290',animal:'430 435 170 265',transport:'70 440 460 260',children:'180 425 240 280',altar:'10 40 580 670',additional:'10 40 580 670'};
   const preview=crop&&parts.find(p=>p.id===selection[crop]&&p.category===crop)?.previewBox;
   const image=part=>{
-    return part?.image ? `<image href="${escapeHtml(part.image)}" width="600" height="720" data-layer="${part.category}"${part.clipTop!==undefined?` style="clip-path:inset(${part.clipTop}px 0 0)"`:''}${part.y?` transform="translate(${part.x||0} ${part.y})${part.scale!==1?` scale(${part.scale})`:''}"`:''}/>` : '';
+    return part?.image ? `<image href="${escapeHtml(part.image)}" width="600" height="720" data-layer="${part.category}"${part.clipTop!==undefined?` style="clip-path:inset(${part.clipTop}px 0 0)"`:''}${part.x||part.y?` transform="translate(${part.x||0} ${part.y})${part.scale!==1?` scale(${part.scale})`:''}"`:''}/>` : '';
   };
   const chosen=parts.find(p=>p.id===selection[crop]&&p.category===crop);
   const cropped=crop==='hair'&&chosen?.backImage?[{...chosen,category:'hair-back',image:chosen.backImage},chosen]:[chosen];

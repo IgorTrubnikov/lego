@@ -181,6 +181,7 @@
 
 /* Give large dogs room beside the character without clipping their silhouette. */
 #figure.has-large-animal{width:calc(100% - 16px);max-width:520px}
+#figure:has([data-layer="accessory"][transform]){width:100%;max-width:540px}
 
 /* Screenshot reviews keep their full proportions and open at a readable width. */
 .header .desktop-nav{gap:18px;margin-left:12px}
