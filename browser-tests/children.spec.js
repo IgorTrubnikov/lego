@@ -22,7 +22,7 @@ test('children options have separate infant and stroller prices, preserve every 
  await page.locator('[data-category="children"]').click();
  for(const child of children){
   await page.locator('[data-part="children-none"]').click();
-  expect(child.price).toBe(child.id.startsWith('children-catalog-stroller')||child.id.endsWith('-yellow')?100:250);await page.locator(`[data-part="${child.id}"]`).click();
+  expect(child.price).toBe(child.id.startsWith('children-catalog-stroller')?100:250);await page.locator(`[data-part="${child.id}"]`).click();
   await expect(page.locator('#figure [data-layer="children"]')).toHaveAttribute('href',child.image);expect(await amount(page)).toBe(base+child.price);
  }
  await page.locator('[data-part="children-catalog-infant-blue"]').click();
@@ -75,13 +75,13 @@ test('all stroller and baby combinations seat the selected baby, with independen
  }
  const yellow='children-catalog-infant-yellow';
  await pick(yellow);
- await expect(layers).toHaveCount(3);expect(await amount(page)).toBe(950);
+ await expect(layers).toHaveCount(3);expect(await amount(page)).toBe(1100);
  await page.locator('#add-cart').click();await expect(page.locator('.cart-item')).toHaveCount(1);
- await page.reload();await expect(page.locator('#cart-total')).toHaveText(/950/);
+ await page.reload();await expect(page.locator('#cart-total')).toHaveText(/1\s*100/);
  await page.locator('[data-cart-edit]').click();await expect(layers).toHaveCount(3);
  await page.locator('#tab-children').click();
  await expect(page.locator('#catalog [aria-pressed="true"]')).toHaveCount(3);
- await pick(prams.at(-1).id);expect(await amount(page)).toBe(900);
+ await pick(prams.at(-1).id);expect(await amount(page)).toBe(1050);
  await expect(layers.first()).toHaveAttribute('href',selected.image);
  await pick(yellow);expect(await amount(page)).toBe(800);
  await pick(prams[0].id);expect(await amount(page)).toBe(850);

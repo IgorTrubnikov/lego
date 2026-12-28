@@ -42,7 +42,7 @@ try{
    const hash=createHash('sha256').update(content).digest('hex').slice(0,12);
    return `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="720" viewBox="0 0 600 720" data-render-style="glossy-plastic" data-asset-version="${hash}" data-preview-box="${box}"><title>${name}</title>${content}</svg>\n`;
   };
-  const price=stroller||yellow?100:250;
+  const price=stroller?100:250;
   writeFileSync(path.join(root,'children',`catalog-${slug}__${price}__${name}.svg`),svg(`${frame}<g clip-path="url(#frame)"><g transform="${pose}">${image}</g></g>`));
   if(stroller||yellow)continue;
   // In the shared 1200 × 1280 stroller coordinates, hide the feet behind the front and side rails.
